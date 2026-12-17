@@ -1,6 +1,7 @@
 import { deepStrictEqual, strictEqual } from "assert";
 import { decode, encode } from "../src";
-import { decodeComponents, lookupSRGB } from "../src/decode";
+import { decode83 } from "../src/base83";
+import { decodeDC, decodeAC, lookupSRGB } from "../src/decode";
 import { linearTosRGB, sRGBToLinear } from "../src/utils";
 
 // Keep the original nested sums as a reference for the separable decoder.
@@ -10,7 +11,15 @@ function simpledecode(
   height: number,
   punch?: number
 ) {
-  const { numX, numY, colors } = decodeComponents(blurhash, punch);
+  const size = decode83(blurhash[0]);
+  const numX = (size % 9) + 1;
+  const numY = Math.floor(size / 9) + 1;
+  const maximum = ((decode83(blurhash[1]) + 1) / 166) * (punch | 1);
+  const colors = [decodeDC(decode83(blurhash.substring(2, 6)))];
+  for (let i = 6; i < blurhash.length; i += 2) {
+    colors.push(decodeAC(decode83(blurhash.substring(i, i + 2)), maximum));
+  }
+
   const bytesPerRow = width * 4;
   const pixels = new Uint8ClampedArray(bytesPerRow * height);
 

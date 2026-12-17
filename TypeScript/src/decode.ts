@@ -59,7 +59,12 @@ const decodeAC = (value: number, maximumValue: number) => {
   return rgb;
 };
 
-export const decodeComponents = (blurhash: string, punch?: number) => {
+const decode = (
+  blurhash: string,
+  width: number,
+  height: number,
+  punch?: number
+) => {
   validateBlurhash(blurhash);
 
   punch = punch | 1;
@@ -83,39 +88,6 @@ export const decodeComponents = (blurhash: string, punch?: number) => {
     }
   }
 
-  return { numX, numY, colors };
-};
-
-const intervals = 8192;
-let srgb: Uint8Array;
-
-export const lookupSRGB = (value: number) => {
-  if (value <= 0) return 0;
-  if (value >= 1) return 255;
-  if (!srgb) {
-    // Map the 255 sRGB rounding thresholds to linear light.
-    srgb = new Uint8Array(intervals + 1);
-    let start = 0;
-    for (let byte = 0; byte < 255; byte++) {
-      const end = Math.ceil(sRGBToLinear(byte + 0.5) * intervals);
-      srgb.fill(byte, start, end);
-      start = end;
-    }
-    srgb.fill(255, start);
-  }
-
-  const i = Math.floor(value * intervals);
-  // Only intervals crossing a rounding boundary need the full conversion.
-  return srgb[i] === srgb[i + 1] ? srgb[i] : linearTosRGB(value);
-};
-
-const decode = (
-  blurhash: string,
-  width: number,
-  height: number,
-  punch?: number
-) => {
-  const { numX, numY, colors } = decodeComponents(blurhash, punch);
   const bytesPerRow = width * 4;
   const pixels = new Uint8ClampedArray(bytesPerRow * height);
   if (!pixels.length) return pixels;
@@ -167,4 +139,28 @@ const decode = (
   return pixels;
 };
 
+const intervals = 8192;
+let srgb: Uint8Array;
+
+export const lookupSRGB = (value: number) => {
+  if (value <= 0) return 0;
+  if (value >= 1) return 255;
+  if (!srgb) {
+    // Map the 255 sRGB rounding thresholds to linear light.
+    srgb = new Uint8Array(intervals + 1);
+    let start = 0;
+    for (let byte = 0; byte < 255; byte++) {
+      const end = Math.ceil(sRGBToLinear(byte + 0.5) * intervals);
+      srgb.fill(byte, start, end);
+      start = end;
+    }
+    srgb.fill(255, start);
+  }
+
+  const i = Math.floor(value * intervals);
+  // Only intervals crossing a rounding boundary need the full conversion.
+  return srgb[i] === srgb[i + 1] ? srgb[i] : linearTosRGB(value);
+};
+
+export { decodeDC, decodeAC };
 export default decode;
