@@ -90,27 +90,45 @@ const decode = (
 
   const bytesPerRow = width * 4;
   const pixels = new Uint8ClampedArray(bytesPerRow * height);
+  if (!pixels.length) return pixels;
 
+  // Every row uses the same horizontal cosine weights.
+  const basisX = new Float64Array(Math.ceil(width) * numX);
+  for (let x = 0; x < width; x++) {
+    for (let i = 0; i < numX; i++) {
+      basisX[x * numX + i] = Math.cos((Math.PI * x * i) / width);
+    }
+  }
+
+  // Sum vertically once per row, leaving one RGB triple per horizontal component.
+  const row = new Float64Array(numX * 3);
   for (let y = 0; y < height; y++) {
+    row.fill(0);
+    for (let j = 0; j < numY; j++) {
+      const basisY = Math.cos((Math.PI * y * j) / height);
+      for (let i = 0; i < numX; i++) {
+        const color = colors[i + j * numX];
+        row[3 * i] += color[0] * basisY;
+        row[3 * i + 1] += color[1] * basisY;
+        row[3 * i + 2] += color[2] * basisY;
+      }
+    }
+
     for (let x = 0; x < width; x++) {
       let r = 0;
       let g = 0;
       let b = 0;
 
-      for (let j = 0; j < numY; j++) {
-        const basisY = Math.cos((Math.PI * y * j) / height);
-        for (let i = 0; i < numX; i++) {
-          const basis = Math.cos((Math.PI * x * i) / width) * basisY;
-          const color = colors[i + j * numX];
-          r += color[0] * basis;
-          g += color[1] * basis;
-          b += color[2] * basis;
-        }
+      for (let i = 0; i < numX; i++) {
+        const basis = basisX[x * numX + i];
+        r += row[3 * i] * basis;
+        g += row[3 * i + 1] * basis;
+        b += row[3 * i + 2] * basis;
       }
 
-      let intR = linearTosRGB(r);
-      let intG = linearTosRGB(g);
-      let intB = linearTosRGB(b);
+      const intR = lookupSRGB(r);
+      const intG = lookupSRGB(g);
+      const intB = lookupSRGB(b);
 
       pixels[4 * x + 0 + y * bytesPerRow] = intR;
       pixels[4 * x + 1 + y * bytesPerRow] = intG;
@@ -121,4 +139,28 @@ const decode = (
   return pixels;
 };
 
+const intervals = 8192;
+let srgb: Uint8Array;
+
+export const lookupSRGB = (value: number) => {
+  if (value <= 0) return 0;
+  if (value >= 1) return 255;
+  if (!srgb) {
+    // Map the 255 sRGB rounding thresholds to linear light.
+    srgb = new Uint8Array(intervals + 1);
+    let start = 0;
+    for (let byte = 0; byte < 255; byte++) {
+      const end = Math.ceil(sRGBToLinear(byte + 0.5) * intervals);
+      srgb.fill(byte, start, end);
+      start = end;
+    }
+    srgb.fill(255, start);
+  }
+
+  const i = Math.floor(value * intervals);
+  // Only intervals crossing a rounding boundary need the full conversion.
+  return srgb[i] === srgb[i + 1] ? srgb[i] : linearTosRGB(value);
+};
+
+export { decodeDC, decodeAC };
 export default decode;
