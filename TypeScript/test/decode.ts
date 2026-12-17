@@ -1,7 +1,7 @@
-import { deepStrictEqual } from "assert";
+import { deepStrictEqual, strictEqual } from "assert";
 import { decode, encode } from "../src";
-import { decodeComponents } from "../src/decode";
-import { linearTosRGB } from "../src/utils";
+import { decodeComponents, lookupSRGB } from "../src/decode";
+import { linearTosRGB, sRGBToLinear } from "../src/utils";
 
 // Keep the original nested sums as a reference for the separable decoder.
 function simpledecode(
@@ -42,6 +42,14 @@ function simpledecode(
     }
   }
   return pixels;
+}
+
+// Check both sides of every rounding threshold against the original conversion.
+for (let byte = 0; byte < 255; byte++) {
+  const edge = sRGBToLinear(byte + 0.5);
+  for (const v of [edge - Number.EPSILON, edge, edge + Number.EPSILON]) {
+    strictEqual(lookupSRGB(v), linearTosRGB(v), `linear value ${v}`);
+  }
 }
 
 const image = Uint8ClampedArray.from(

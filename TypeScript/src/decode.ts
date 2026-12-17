@@ -86,6 +86,29 @@ export const decodeComponents = (blurhash: string, punch?: number) => {
   return { numX, numY, colors };
 };
 
+const intervals = 8192;
+let srgb: Uint8Array;
+
+export const lookupSRGB = (value: number) => {
+  if (value <= 0) return 0;
+  if (value >= 1) return 255;
+  if (!srgb) {
+    // Map the 255 sRGB rounding thresholds to linear light.
+    srgb = new Uint8Array(intervals + 1);
+    let start = 0;
+    for (let byte = 0; byte < 255; byte++) {
+      const end = Math.ceil(sRGBToLinear(byte + 0.5) * intervals);
+      srgb.fill(byte, start, end);
+      start = end;
+    }
+    srgb.fill(255, start);
+  }
+
+  const i = Math.floor(value * intervals);
+  // Only intervals crossing a rounding boundary need the full conversion.
+  return srgb[i] === srgb[i + 1] ? srgb[i] : linearTosRGB(value);
+};
+
 const decode = (
   blurhash: string,
   width: number,
@@ -131,9 +154,9 @@ const decode = (
         b += row[3 * i + 2] * basis;
       }
 
-      let intR = linearTosRGB(r);
-      let intG = linearTosRGB(g);
-      let intB = linearTosRGB(b);
+      const intR = lookupSRGB(r);
+      const intG = lookupSRGB(g);
+      const intB = lookupSRGB(b);
 
       pixels[4 * x + 0 + y * bytesPerRow] = intR;
       pixels[4 * x + 1 + y * bytesPerRow] = intG;
