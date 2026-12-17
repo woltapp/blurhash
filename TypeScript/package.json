@@ -32,6 +32,7 @@
   "scripts": {
     "prepublishOnly": "npm run build",
     "build": "tsup",
+    "test": "tsup test/decode.ts --no-config -d node_modules/.cache/blurhash && node node_modules/.cache/blurhash/decode.js",
     "demo": "webpack-dev-server --mode development",
     "prettier": "prettier src/**/*.ts",
     "prettier-fix": "npm run prettier -- --write",

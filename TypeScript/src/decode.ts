@@ -59,12 +59,7 @@ const decodeAC = (value: number, maximumValue: number) => {
   return rgb;
 };
 
-const decode = (
-  blurhash: string,
-  width: number,
-  height: number,
-  punch?: number
-) => {
+export const decodeComponents = (blurhash: string, punch?: number) => {
   validateBlurhash(blurhash);
 
   punch = punch | 1;
@@ -88,6 +83,16 @@ const decode = (
     }
   }
 
+  return { numX, numY, colors };
+};
+
+const decode = (
+  blurhash: string,
+  width: number,
+  height: number,
+  punch?: number
+) => {
+  const { numX, numY, colors } = decodeComponents(blurhash, punch);
   const bytesPerRow = width * 4;
   const pixels = new Uint8ClampedArray(bytesPerRow * height);
   if (!pixels.length) return pixels;
