@@ -8,6 +8,16 @@ const componentXElement = document.getElementById('component-x');
 const componentYElement = document.getElementById('component-y');
 const predefined = document.querySelector('.predefined');
 
+const predefinedHashes = [
+  'LLHLk~ae2ek8pdo0aeR*%fkCMxn%',
+  'LGFFaWYk^6#M@-5c,1J5@@or[j6o',
+  'L6PZfSi_.AyE_3t7t7R**0o#DgR4',
+  'LKN]Rv%2Tw=w]~RBVZRi};RPxuwH',
+];
+
+let currentImage = null;
+let removeRetryListener = null;
+
 function render() {
   const blurhash = blurhashElement.textContent;
   if (blurhash) {
@@ -28,28 +38,64 @@ function clamp(n) {
   return isNaN(n) ? 1 : Math.min(9, Math.max(1, n));
 }
 
-function renderSelectedFile() {
-  const file = fileInput.files[0];
-  if (file) {
-    var img = new Image();
-    originalCanvas.classList.add('visible');
-    img.onload = function () {
-      renderImage(img);
-    };
-    img.src = URL.createObjectURL(fileInput.files[0]);
+function isImageReady(img) {
+  return img && img.complete && img.naturalWidth > 0;
+}
+
+function drawImage(img) {
+  const ctx = originalCanvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, originalCanvas.width, originalCanvas.height);
+}
+
+function renderPredefinedHash(index) {
+  const hash = predefinedHashes[index];
+  if (hash) {
+    blurhashElement.textContent = hash;
+    render();
   }
 }
 
-function renderImage(img) {
-  const ctx = originalCanvas.getContext('2d');
+function retryOnUserInput() {
+  if (removeRetryListener) {
+    removeRetryListener();
+  }
 
-  ctx.drawImage(img, 0, 0, originalCanvas.width, originalCanvas.height);
-  URL.revokeObjectURL(img.src);
+  const retry = () => {
+    removeRetryListener();
+    renderBlurhash();
+  };
 
-  setTimeout(renderBlurhash, 0);
+  document.addEventListener('pointerdown', retry, true);
+  document.addEventListener('keydown', retry, true);
+  removeRetryListener = () => {
+    document.removeEventListener('pointerdown', retry, true);
+    document.removeEventListener('keydown', retry, true);
+    removeRetryListener = null;
+  };
+}
+
+function renderSelectedFile() {
+  const file = fileInput.files[0];
+  if (file) {
+    const img = new Image();
+    originalCanvas.classList.add('visible');
+    img.onload = function () {
+      currentImage = img;
+      URL.revokeObjectURL(img.src);
+      renderBlurhash();
+      retryOnUserInput();
+    };
+    img.src = URL.createObjectURL(file);
+  }
 }
 
 function renderBlurhash() {
+  if (!isImageReady(currentImage)) {
+    return;
+  }
+
+  drawImage(currentImage);
+
   const ctx = originalCanvas.getContext('2d');
   const componentX = clamp(+componentXElement.value);
   const componentY = clamp(+componentYElement.value);
@@ -68,10 +114,46 @@ function renderBlurhash() {
 
 function renderSelectedImage() {
   console.log('renderSelectedImage');
-  const firstPredefinedImage = document.querySelector('.predefined input:checked + img');
+  const selectedInput = document.querySelector('.predefined input:checked');
+  const selectedImage = selectedInput.nextElementSibling;
   originalCanvas.classList.remove('visible');
   fileInput.value = '';
-  requestAnimationFrame(() => renderImage(firstPredefinedImage));
+  currentImage = selectedImage;
+
+  if (isImageReady(selectedImage)) {
+    renderBlurhash();
+  } else {
+    renderPredefinedHash(+selectedInput.value);
+    selectedImage.addEventListener(
+      'load',
+      () => {
+        if (currentImage === selectedImage) {
+          drawImage(selectedImage);
+        }
+      },
+      { once: true },
+    );
+  }
+}
+
+function init() {
+  const selectedInput = document.querySelector('.predefined input:checked');
+  const selectedImage = selectedInput.nextElementSibling;
+  currentImage = selectedImage;
+  if (isImageReady(selectedImage)) {
+    drawImage(selectedImage);
+  } else {
+    selectedImage.addEventListener(
+      'load',
+      () => {
+        if (currentImage === selectedImage) {
+          drawImage(selectedImage);
+        }
+      },
+      { once: true },
+    );
+  }
+  renderPredefinedHash(+selectedInput.value);
 }
 
 blurhashElement.addEventListener('change', render);
@@ -83,5 +165,5 @@ predefined.addEventListener('change', renderSelectedImage);
 originalCanvas.addEventListener('click', renderSelectedImage);
 
 export default function () {
-  renderSelectedImage();
+  init();
 }
